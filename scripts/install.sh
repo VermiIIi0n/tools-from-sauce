@@ -64,7 +64,7 @@ auto_install() {
     local cli_dry="$DRY"
     local cli_quiet="$QUIET"
 
-    # shellcheck disable=SC1090
+    # shellcheck source=setup.sh
     source "$ROOTDIR/setup.sh"
 
     [[ "$cli_dry" == true ]] && export DRY=true

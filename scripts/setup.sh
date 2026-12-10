@@ -1,3 +1,5 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2034
 # Shared variables (exported to child installer scripts)
 export DRY=false
 export QUIET=false

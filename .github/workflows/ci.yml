@@ -39,7 +39,7 @@ jobs:
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             bash ca-certificates curl git shellcheck zsh
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Ensure shellcheck on macOS
         if: runner.os == 'macOS'
@@ -77,7 +77,7 @@ jobs:
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             ca-certificates curl git
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build and verify nasm
         run: |
@@ -126,7 +126,7 @@ jobs:
     needs: lint-and-unit
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build and verify nasm
         run: |
@@ -217,7 +217,7 @@ jobs:
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             ca-certificates curl git
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build FFmpeg
         run: |

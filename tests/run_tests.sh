@@ -85,7 +85,7 @@ if command -v zsh >/dev/null 2>&1; then
 fi
 
 if command -v shellcheck >/dev/null 2>&1; then
-    if shellcheck -x -S warning "$REPO_ROOT"/scripts/*.sh "$REPO_ROOT"/tests/*.sh; then
+    if shellcheck -x -P "$REPO_ROOT/scripts" -S warning "$REPO_ROOT"/scripts/*.sh "$REPO_ROOT"/tests/*.sh; then
         pass "shellcheck passed on all scripts"
     else
         fail "shellcheck reported warnings/errors"
