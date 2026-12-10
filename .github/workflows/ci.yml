@@ -67,6 +67,8 @@ jobs:
         include:
           - label: Ubuntu 24.04
             os: ubuntu-24.04
+          - label: Ubuntu Latest (26.04)
+            os: ubuntu-latest
           - label: Debian 12 (bookworm)
             os: ubuntu-latest
             container: debian:bookworm
@@ -189,6 +191,21 @@ jobs:
               --enable-libdav1d --enable-libvmaf --enable-librav1e
               --enable-fontconfig --enable-libbluray --enable-libsrt
               --enable-libjxl --enable-lto --disable-debug
+          - label: Ubuntu Latest 26.04 (source-only full)
+            os: ubuntu-latest
+            args: >-
+              -source-only
+              --enable-libx264 --enable-libx265 --enable-libvpx
+              --enable-libfdk-aac --enable-libopus --enable-libsvtav1
+              --enable-libdav1d --enable-libvmaf --enable-librav1e
+              --enable-fontconfig --enable-libbluray --enable-libsrt
+              --enable-libjxl --enable-lto --disable-debug
+          - label: Ubuntu Latest 26.04 (system libs)
+            os: ubuntu-latest
+            args: >-
+              --enable-libx264 --enable-libx265 --enable-libvpx
+              --enable-libopus --enable-libsvtav1 --enable-libdav1d
+              --enable-fontconfig --enable-libbluray --enable-libsrt
           - label: Ubuntu 24.04 (system libs)
             os: ubuntu-24.04
             args: >-
