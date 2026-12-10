@@ -35,7 +35,7 @@ install_john() {
 
         local arch_flag
         arch_flag="$(native_arch_flag)"
-        local build_cflags="-O3 $arch_flag${CFLAGS:+ $CFLAGS}"
+        local build_cflags="-O3${arch_flag:+ $arch_flag}${CFLAGS:+ $CFLAGS}"
 
         info "Building John the Ripper..."
         run ./configure --prefix="$PREFIX" CFLAGS="$build_cflags" ${opts[@]+"${opts[@]}"}

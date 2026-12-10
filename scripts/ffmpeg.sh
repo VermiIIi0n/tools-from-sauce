@@ -287,8 +287,10 @@ install_ffmpeg() {
         local os arch_flag
         os="$(detect_os)"
         arch_flag="$(native_arch_flag)"
-        export CFLAGS="${CFLAGS:+$CFLAGS }$arch_flag"
-        export CXXFLAGS="${CXXFLAGS:+$CXXFLAGS }$arch_flag"
+        if [[ -n "$arch_flag" ]]; then
+            export CFLAGS="${CFLAGS:+$CFLAGS }$arch_flag"
+            export CXXFLAGS="${CXXFLAGS:+$CXXFLAGS }$arch_flag"
+        fi
 
         if [[ "$os" == "macos" ]]; then
             local brew_prefix

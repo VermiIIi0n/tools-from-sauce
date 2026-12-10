@@ -118,10 +118,18 @@ else
 fi
 
 arch_flag="$(native_arch_flag)"
-if [[ "$arch_flag" == "-march=native" || "$arch_flag" == "-mcpu=native" ]]; then
+if [[ "$arch_flag" == "-march=native" || "$arch_flag" == "-mcpu=native" || "$arch_flag" == "-mcpu=apple-m1" ]]; then
     pass "native_arch_flag returned valid flag ($arch_flag)"
 else
     fail "native_arch_flag returned unexpected flag: $arch_flag"
+fi
+assert_eq "-O2" "$(TFS_ARCH_FLAG=-O2 native_arch_flag)" "native_arch_flag respects TFS_ARCH_FLAG override"
+
+rust_cpu="$(native_rust_target_cpu)"
+if [[ "$rust_cpu" == "native" || "$rust_cpu" == "apple-m1" ]]; then
+    pass "native_rust_target_cpu returned valid target ($rust_cpu)"
+else
+    fail "native_rust_target_cpu returned unexpected target: $rust_cpu"
 fi
 
 # resolve_path: existing, non-existent nested, spaces

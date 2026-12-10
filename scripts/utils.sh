@@ -72,10 +72,32 @@ cpu_count() {
 }
 
 native_arch_flag() {
+    if [[ -n "${TFS_ARCH_FLAG+x}" ]]; then
+        printf '%s\n' "$TFS_ARCH_FLAG"
+        return 0
+    fi
     case "$(detect_arch)" in
-    arm64) printf '%s\n' '-mcpu=native' ;;
+    arm64)
+        # Inside macOS Apple Virtualization VMs (e.g. CI runners), -mcpu=native
+        # can enable host ARMv8.6+ instructions (I8MM/BF16/FPAC) trapped by the VM.
+        if [[ "$(detect_os)" == "macos" ]] \
+            && [[ "$(sysctl -n kern.hv_vmm_present 2>/dev/null || echo 0)" == "1" ]]; then
+            printf '%s\n' '-mcpu=apple-m1'
+        else
+            printf '%s\n' '-mcpu=native'
+        fi
+        ;;
     *) printf '%s\n' '-march=native' ;;
     esac
+}
+
+native_rust_target_cpu() {
+    if [[ "$(detect_os)" == "macos" && "$(detect_arch)" == "arm64" ]] \
+        && [[ "$(sysctl -n kern.hv_vmm_present 2>/dev/null || echo 0)" == "1" ]]; then
+        printf '%s\n' 'apple-m1'
+    else
+        printf '%s\n' 'native'
+    fi
 }
 
 # Resolve the canonical directory containing a script, following symlinks.

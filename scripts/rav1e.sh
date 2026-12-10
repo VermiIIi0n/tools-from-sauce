@@ -119,8 +119,8 @@ install_rav1e() {
     git_sync "https://github.com/xiph/rav1e.git" "$SRCDIR"
 
     local rustflags="${RUSTFLAGS:-}"
-    if [[ " $rustflags " != *"target-cpu=native"* ]]; then
-        rustflags="${rustflags:+$rustflags }-C target-cpu=native"
+    if [[ " $rustflags " != *"target-cpu="* ]]; then
+        rustflags="${rustflags:+$rustflags }-C target-cpu=$(native_rust_target_cpu)"
     fi
 
     if [[ "$cinstall" == true ]]; then
