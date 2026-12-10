@@ -1,21 +1,21 @@
-# Shared variables, should be exported
+# Shared variables (exported to child installer scripts)
 export DRY=false
 export QUIET=false
 
-# Variables for install.sh, `export` not needed
-rav1e_enable=false # Also enabled by ffmpeg if --enable-librav1e is set
-rav1e_opts=(-cinstall)
-
-nasm_enable=false # Also enabled by ffmpeg
+# Variables for install.sh (`export` not needed)
+nasm_enable=false # Automatically installed by ffmpeg/rav1e on x86/x86_64 when needed
 nasm_opts=()
+
+rav1e_enable=false # Automatically built by ffmpeg when --enable-librav1e is set
+rav1e_opts=(-cinstall)
 
 cosmocc_enable=true
 cosmocc_opts=()
 
 ffmpeg_enable=true
-ffmpeg_source_only=true ## Prefer to build libs from source
+ffmpeg_source_only=true # Prefer building codec libraries from source
 ffmpeg_opts=(
-    # Some dependencies are always installed and not included here, such as libmp3lame
+    # Base libraries always enabled in ffmpeg.sh: gnutls, libass, libfreetype, libmp3lame, libvorbis
     --enable-libx264
     --enable-libx265
     --enable-libvpx
@@ -24,58 +24,58 @@ ffmpeg_opts=(
     --enable-libsvtav1
     --enable-libdav1d
     --enable-libvmaf
-    --enable-librav1e # Also enables rav1e, finer detail preservations over libsvtav1
+    --enable-librav1e # Also builds rav1e; finer detail preservation over libsvtav1
     --enable-fontconfig
     --enable-libbluray
     --enable-libsrt
-    --enable-libjxl  # JPEG XL, a new image compression standard
-    # --enable-libaom  # Slow and annoying to build, just use librav1e
+    --enable-libjxl  # JPEG XL image compression
+    # --enable-libaom  # Slow to build; prefer librav1e/libsvtav1
 
-    ### Features below may require manually adding dependencies
+    ### Features below may require manually installing extra system dependencies
 
     ## Extra codecs
     # --enable-libwebp
     # --enable-librsvg
-    # --enable-libzimg  # Zimg, a lightweight image processing library
-    # --enable-libharfbuzz  # OpenType text shaping engine
-    # --enable-libgsm  # GSM speech codec
-    # --enable-libopencore_amrnb  # OpenCORE Adaptive Multi-Rate Narrow-Band, an audio codec
-    # --enable-libopencore_amrwb  # OpenCORE Adaptive Multi-Rate Wide-Band, an audio codec
+    # --enable-libzimg
+    # --enable-libharfbuzz
+    # --enable-libgsm
+    # --enable-libopencore_amrnb
+    # --enable-libopencore_amrwb
     # --enable-libopenjpeg
-    # --enable-libspeex  # Speex, an audio codec
-    # --enable-libtheora  # Theora, a video codec
-    # --enable-libxvid  # Xvid, an MPEG-4 video codec
+    # --enable-libspeex
+    # --enable-libtheora
+    # --enable-libxvid
 
     ## Extra plugins
-    # --enable-gmp  # GNU Multiple Precision Arithmetic Library
-    # --enable-libsnappy  # Snappy, a fast compressor/decompressor
-    # --enable-libbs2b  # Bauer stereophonic-to-binaural DSP
-    # --enable-libfribidi  # Free Implementation of the Unicode Bidirectional Algorithm, text rendering related
-    # --enable-librubberband  # Rubber Band Audio Time Stretcher
-    # --enable-libsoxr  # SoX Resampler, a high-quality, one-dimensional sample-rate converter
-    # --enable-libvidstab # Video stabilization library
-    # --enable-frei0r  # An open-source cross-platform real-time video effects plugin system
-    # --enable-ladspa  # Linux Audio Developer's Simple Plugin API
-    # --enable-libmodplug  # ModPlug, a module file format library
-    # --enable-libopenmpt  # OpenMPT, a module file format library
-    # --enable-libiec61883  # IEC 61883, standard for streaming audio and video over FireWire
-    # --enable-libdrm  # Direct Rendering Manager
-    # --enable-libpulse  # PulseAudio audio server
-    # --enable-libjack  # JACK Audio Connection Kit
-    # --enable-libxml2  # XML C parser and toolkit
+    # --enable-gmp
+    # --enable-libsnappy
+    # --enable-libbs2b
+    # --enable-libfribidi
+    # --enable-librubberband
+    # --enable-libsoxr
+    # --enable-libvidstab
+    # --enable-frei0r
+    # --enable-ladspa
+    # --enable-libmodplug
+    # --enable-libopenmpt
+    # --enable-libiec61883
+    # --enable-libdrm
+    # --enable-libpulse
+    # --enable-libjack
+    # --enable-libxml2
     # --enable-libssh
-    # --enable-libxcb  # X C Binding, a library for interfacing with X11
+    # --enable-libxcb
 
     ## OS specific
-    # --enable-libv4l2  # Video4Linux2
+    # --enable-libv4l2  # Linux Video4Linux2
     # --enable-avisynth  # Windows only
 
-    ## Platform specific
-    # --enable-libplacebo  # A library for GPU-accelerated video/image rendering primitives
+    ## Platform specific (VideoToolbox/AudioToolbox are enabled automatically on macOS)
+    # --enable-libplacebo
     # --enable-vulkan
-    # --enable-amf  # AMD Advanced Media Framework
-    # --enable-libmfx  # Intel Media SDK
-    # --enable-nvdec  # FU NVIDIA
+    # --enable-amf
+    # --enable-libmfx
+    # --enable-nvdec
     # --enable-nvenc
     # --enable-cuda-llvm
     # --enable-opencl

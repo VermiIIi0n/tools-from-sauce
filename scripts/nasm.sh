@@ -1,53 +1,93 @@
 #!/usr/bin/env bash
-
-# Available options: -dry, [all options for nasm configure]
+# Build and install NASM from the latest official release tarball.
+# Available options: -dry/--dry-run, -quiet/--quiet, --prefix=DIR, --bindir=DIR, [configure opts]
 
 install_nasm() {
-    local SDIR="$(realpath "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")"
-    local ROOTDIR=$(dirname "$SDIR")
-    local BINDIR="$ROOTDIR/nasm"
-    local ENV_PATH="$ROOTDIR/env/nasm_env.sh"
+    local SDIR ROOTDIR PREFIX BINDIR ENV_PATH
+    SDIR="$(script_dir "${BASH_SOURCE[0]}")"
+    ROOTDIR="$(dirname "$SDIR")"
+    PREFIX="$ROOTDIR/nasm"
+    BINDIR=""
+    ENV_PATH="$ROOTDIR/env/nasm_env.sh"
 
-    source "$SDIR/utils.sh"
+    if [[ -f "$ENV_PATH" ]]; then
+        # shellcheck disable=SC1090
+        source "$ENV_PATH"
+    fi
 
-    update_flags_from_arg "$@"
+    parse_common_flags "$@"
+    local opts=(${REMAINING_ARGS[@]+"${REMAINING_ARGS[@]}"})
+    extract_opt PREFIX --prefix ${opts[@]+"${opts[@]}"} || true
+    opts=(${REMAINING_ARGS[@]+"${REMAINING_ARGS[@]}"})
+    extract_opt BINDIR --bindir ${opts[@]+"${opts[@]}"} || true
+    opts=(${REMAINING_ARGS[@]+"${REMAINING_ARGS[@]}"})
 
-    run cd "$ROOTDIR"
-    update_var_from_arg BINDIR --bindir "$@"
-    run mkdir -p "$BINDIR"
-    run echo "Installing nasm to $BINDIR"
-
-    pkg_install cmake curl autoconf automake libtool
-
-    local page=$(curl -s https://nasm.us/)
-    local re="www\.nasm\.us\/pub\/nasm\/releasebuilds\/([0-9]+\.[0-9]+\.[0-9]+)"
-    if [[ $page =~ $re ]]; then
-        local version="${BASH_REMATCH[1]}"
+    PREFIX="$(resolve_path "$PREFIX")"
+    if [[ -z "$BINDIR" ]]; then
+        BINDIR="$PREFIX"
     else
-        echo "Failed to get the latest version of nasm. Default to 2.16.01" 1>&2
-        version="2.16.01"
+        BINDIR="$(resolve_path "$BINDIR")"
     fi
-    echo "nasm latest version: $version"
-    local url="https://www.nasm.us/pub/nasm/releasebuilds/$version/nasm-$version.tar.bz2"
 
-    local SRCDIR="$ROOTDIR/nasm-$version"
-    if [[ ! -d "$SRCDIR" ]]; then
-        run curl -LO $url
-        run tar -xjf "nasm-$version.tar.bz2"
-        run rm "nasm-$version.tar.bz2"
+    pkg_install build-tools curl
+
+    local page version
+    page="$(curl -fsSL https://www.nasm.us/ 2>/dev/null || true)"
+    local re='releasebuilds/([0-9]+\.[0-9]+(\.[0-9]+)?)'
+    if [[ "$page" =~ $re ]]; then
+        version="${BASH_REMATCH[1]}"
+    else
+        warn "Failed to detect latest NASM version; falling back to 3.02"
+        version="3.02"
     fi
-    run cd "$SRCDIR"
-    run ./autogen.sh
-    run ./configure --bindir="$BINDIR" "$@"
-    run make -j$(nproc)
-    run sudo -E make install
-    run cd "$ROOTDIR"
-    run rm -rf "$SRCDIR"
-    correct_ownership "$BINDIR" $(who_owns "$(dirname "$BINDIR")")
+    info "NASM latest version: $version"
 
-    run mkdir -p "$(dirname "$ENV_PATH")"
-    write_env "$ENV_PATH" "export PATH" "$BINDIR:\$PATH"
-    export PATH="$BINDIR:$PATH"
+    if [[ "$DRY" != true && -x "$BINDIR/nasm" && "${NASM_VERSION:-}" == "$version" ]]; then
+        info "NASM $version is already installed in $BINDIR."
+        prepend_path "$BINDIR"
+        return 0
+    fi
+
+    info "Installing NASM $version to $BINDIR (prefix: $PREFIX)"
+    run_for_path "$PREFIX" mkdir -p "$PREFIX"
+    run_for_path "$BINDIR" mkdir -p "$BINDIR"
+
+    local url="https://www.nasm.us/pub/nasm/releasebuilds/$version/nasm-$version.tar.gz"
+    local workdir srcdir archive
+    workdir="$(mktemp -d "${TMPDIR:-/tmp}/nasm-build.XXXXXX")"
+    archive="$workdir/nasm-$version.tar.gz"
+    srcdir="$workdir/nasm-$version"
+
+    download_file "$url" "$archive"
+    run tar -xzf "$archive" -C "$workdir"
+
+    (
+        run cd "$srcdir"
+        if [[ "$DRY" != true && ! -x ./configure ]]; then
+            pkg_install autoconf
+            run ./autogen.sh
+        fi
+        run ./configure --prefix="$PREFIX" --bindir="$BINDIR" ${opts[@]+"${opts[@]}"}
+        run make -j"$(cpu_count)"
+        if is_writable_target "$PREFIX" && is_writable_target "$BINDIR"; then
+            run make install
+        else
+            run_as_root make install
+        fi
+    ) || {
+        rm -rf "$workdir"
+        return 1
+    }
+
+    rm -rf "$workdir"
+
+    write_tool_env "$ENV_PATH" "$BINDIR" "NASM_VERSION=$version"
+    prepend_path "$BINDIR"
 }
 
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    set -euo pipefail
+fi
+# shellcheck source=utils.sh
+source "$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)/utils.sh"
 install_nasm "$@"

@@ -4,6 +4,8 @@
 !scripts/
 !scripts/**
 !tests/
+!tests/**
 !.github/
+!.github/**
 !personal/
 !personal/**

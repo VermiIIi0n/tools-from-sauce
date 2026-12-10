@@ -1,0 +1,233 @@
+name: CI
+
+on:
+  push:
+    branches: ["*"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-unit:
+    name: Lint & Unit Tests (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Ubuntu 24.04
+            os: ubuntu-24.04
+          - label: Ubuntu Latest
+            os: ubuntu-latest
+          - label: macOS 15
+            os: macos-15
+          - label: Debian 12 (bookworm)
+            os: ubuntu-latest
+            container: debian:bookworm
+          - label: Debian 13 (trixie)
+            os: ubuntu-latest
+            container: debian:trixie
+    steps:
+      - name: Install container prerequisites
+        if: matrix.container != ''
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            bash ca-certificates curl git shellcheck zsh
+
+      - uses: actions/checkout@v4
+
+      - name: Ensure shellcheck on macOS
+        if: runner.os == 'macOS'
+        run: command -v shellcheck >/dev/null 2>&1 || HOMEBREW_NO_AUTO_UPDATE=1 brew install shellcheck
+
+      - name: Run test suite
+        run: ./tests/run_tests.sh
+
+      - name: Run test suite under stock macOS Bash 3.2
+        if: runner.os == 'macOS'
+        run: /bin/bash ./tests/run_tests.sh
+
+  build-tools-linux:
+    name: Build Tools (${{ matrix.label }})
+    needs: lint-and-unit
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Ubuntu 24.04
+            os: ubuntu-24.04
+          - label: Debian 12 (bookworm)
+            os: ubuntu-latest
+            container: debian:bookworm
+          - label: Debian 13 (trixie)
+            os: ubuntu-latest
+            container: debian:trixie
+    steps:
+      - name: Install minimal container bootstrap tools
+        if: matrix.container != ''
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl git
+
+      - uses: actions/checkout@v4
+
+      - name: Build and verify nasm
+        run: |
+          ./scripts/nasm.sh
+          source ./scripts/env.sh
+          nasm -v
+
+      - name: Build and verify cosmocc
+        run: |
+          ./scripts/cosmocc.sh
+          source ./scripts/env.sh
+          cosmocc --version
+          printf '#include <stdio.h>\nint main(void){puts("hello-cosmo");return 0;}\n' > /tmp/cosmo_test.c
+          cosmocc -o /tmp/cosmo_test.com /tmp/cosmo_test.c
+          /tmp/cosmo_test.com | grep -q "hello-cosmo"
+
+      - name: Build and verify aria2
+        run: |
+          ./scripts/aria2.sh
+          source ./scripts/env.sh
+          aria2c --version
+          aria2c --version | grep -q "HTTPS"
+
+      - name: Build and verify hashcat
+        run: |
+          ./scripts/hashcat.sh
+          source ./scripts/env.sh
+          hashcat --version
+
+      - name: Build and verify john
+        run: |
+          ./scripts/john.sh
+          source ./scripts/env.sh
+          john --list=build-info
+
+      - name: Build and verify rav1e (CLI & C-ABI)
+        run: |
+          ./scripts/rav1e.sh
+          source ./scripts/env.sh
+          rav1e --version
+          ./scripts/rav1e.sh -cinstall --prefix="$PWD/rav1e_c_test" --library-type=staticlib
+          PKG_CONFIG_PATH="$PWD/rav1e_c_test/lib/pkgconfig" pkg-config --modversion rav1e
+
+  build-tools-macos:
+    name: Build Tools (macOS 15 ARM64)
+    needs: lint-and-unit
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and verify nasm
+        run: |
+          ./scripts/nasm.sh
+          source ./scripts/env.sh
+          nasm -v
+
+      - name: Build and verify cosmocc
+        run: |
+          ./scripts/cosmocc.sh
+          source ./scripts/env.sh
+          cosmocc --version
+
+      - name: Build and verify aria2
+        run: |
+          ./scripts/aria2.sh
+          source ./scripts/env.sh
+          aria2c --version
+          aria2c --version | grep -q "HTTPS"
+
+      - name: Build and verify hashcat
+        run: |
+          ./scripts/hashcat.sh
+          source ./scripts/env.sh
+          hashcat --version
+
+      - name: Build and verify john
+        run: |
+          ./scripts/john.sh
+          source ./scripts/env.sh
+          john --list=build-info
+
+      - name: Build and verify rav1e
+        run: |
+          ./scripts/rav1e.sh
+          source ./scripts/env.sh
+          rav1e --version
+          zsh -c 'source ./scripts/env.sh && command -v rav1e aria2c hashcat john nasm cosmocc'
+
+  build-ffmpeg:
+    name: Build FFmpeg (${{ matrix.label }})
+    needs: lint-and-unit
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Ubuntu 24.04 (source-only full)
+            os: ubuntu-24.04
+            args: >-
+              -source-only
+              --enable-libx264 --enable-libx265 --enable-libvpx
+              --enable-libfdk-aac --enable-libopus --enable-libsvtav1
+              --enable-libdav1d --enable-libvmaf --enable-librav1e
+              --enable-fontconfig --enable-libbluray --enable-libsrt
+              --enable-libjxl --enable-lto --disable-debug
+          - label: Ubuntu 24.04 (system libs)
+            os: ubuntu-24.04
+            args: >-
+              --enable-libx264 --enable-libx265 --enable-libvpx
+              --enable-libopus --enable-libsvtav1 --enable-libdav1d
+              --enable-fontconfig --enable-libbluray --enable-libsrt
+          - label: Debian 13 trixie (source-only)
+            os: ubuntu-latest
+            container: debian:trixie
+            args: >-
+              -source-only
+              --enable-libx264 --enable-libx265 --enable-libvpx
+              --enable-libopus --enable-libsvtav1 --enable-libdav1d
+              --enable-fontconfig --enable-libbluray --enable-libsrt
+              --enable-libjxl
+          - label: macOS 15 ARM64 (source-only)
+            os: macos-15
+            args: >-
+              -source-only
+              --enable-libx264 --enable-libx265 --enable-libvpx
+              --enable-libfdk-aac --enable-libopus --enable-libsvtav1
+              --enable-libdav1d --enable-libvmaf --enable-librav1e
+              --enable-fontconfig --enable-libbluray --enable-libsrt
+              --enable-libjxl
+    steps:
+      - name: Install minimal container bootstrap tools
+        if: matrix.container != ''
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl git
+
+      - uses: actions/checkout@v4
+
+      - name: Build FFmpeg
+        run: |
+          # shellcheck disable=SC2086
+          ./scripts/ffmpeg.sh ${{ matrix.args }}
+
+      - name: Verify FFmpeg binary & encoding
+        run: |
+          source ./scripts/env.sh
+          ffmpeg -version
+          ffmpeg -hide_banner -f lavfi -i testsrc=duration=1:size=320x240:rate=24 \
+            -c:v libx264 -pix_fmt yuv420p -y /tmp/ci_test.mp4
+          test -s /tmp/ci_test.mp4

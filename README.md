@@ -1,39 +1,62 @@
-# Personal tools collection
+# tools-from-sauce
 
-This repo is a collection of useful tools that are either performance-critical or have no convenient way to install from a package manager.
+A collection of shell scripts to build performance-critical or customized CLI tools directly from upstream source code.
 
-It works on Linux and macOS although not been thoroughly tested other than on Ubuntu.
+Tested on **Ubuntu** (24.04+), **Debian** (12/13), and **macOS** (Apple Silicon & Intel, Bash 3.2+ and Zsh).
 
-All tools are installed under the root of the repository (except for some libraries that are installed to the system) by default.
+By default, all tools are installed inside the repository directory (no `sudo` required unless installing missing system packages or explicitly passing a non-writable `--prefix`).
 
-## Supported tools
+## Supported Tools
 
-- [ffmpeg](https://ffmpeg.org/)
-- [cosmocc](https://github.com/jart/cosmopolitan)
-- [rav1e](https://github.com/xiph/rav1e) (Can be installed along with `ffmpeg`)
-- [nasm](https://www.nasm.us/) (Also be installed along with `ffmpeg`)
-- [wine](https://www.winehq.org/)
+- [ffmpeg](https://ffmpeg.org/) — static codec builds from source (`x264`, `x265`, `libvpx`, `fdk-aac`, `opus`, `aom`, `SVT-AV1`, `dav1d`, `vmaf`, `rav1e`, `libbluray`, `srt`, `libplacebo`, `libjxl`, `lame`, `nv-codec-headers`) or system libraries
+- [cosmocc](https://github.com/jart/cosmopolitan) — Cosmopolitan C/C++ compiler
+- [rav1e](https://github.com/xiph/rav1e) — AV1 encoder CLI and C-ABI library (`-cinstall`, automatically built for `ffmpeg` when `--enable-librav1e` is set)
+- [nasm](https://www.nasm.us/) — Netwide Assembler (automatically built for `ffmpeg`/`rav1e` on x86/x86_64 when needed)
+- [aria2](https://github.com/VermiIIi0n/aria2-unlimited) — `aria2-unlimited` fork built with OpenSSL, SFTP, c-ares, SQLite, and Metalink support
+- [hashcat](https://github.com/hashcat/hashcat) — password recovery utility
+- [john](https://github.com/openwall/john) — John the Ripper (jumbo)
 
-## Special Files
+## Usage
 
-### `setup.sh`
-
-User configuration file.  
-This file will be created in the root of the repository if it does not exist.
-You can edit it to add or remove tools from the installation process.
-
-### `scripts/install.sh`
-
-It contains installation instructions for the tools in the repository.
-
-### `scripts/env.sh` and `env/*sh`
-
-`env/` will be created in the root of the repository.  
-`env.sh` will source all the files in the `env` directory.
-They configure the environment variables to include the tools in the repository. (e.g. `PATH`)
-
-You may want to add the following line to your `.bashrc` or `.zshrc` file:
+### Install all enabled tools
 
 ```sh
-source /path/to/repo/scripts/env.sh
+./scripts/install.sh
+```
+
+On first run, `scripts/setup.sh` and `scripts/env.sh` are copied to the repository root so you can customize enabled tools and options in `setup.sh` without dirtying git.
+
+### Install specific tools
+
+```sh
+./scripts/install.sh nasm cosmocc
+# or run any script directly:
+./scripts/ffmpeg.sh -source-only --enable-libx264 --enable-libopus
+./scripts/hashcat.sh --prefix="$HOME/.local"
+```
+
+### Common flags
+
+All scripts support:
+
+- `-dry` / `--dry-run`: Print commands without executing them
+- `-quiet` / `--quiet`: Suppress build output (prints the last 50 lines if a command fails)
+- `--prefix=DIR`: Override the install prefix (`nasm`, `cosmocc`, `rav1e -cinstall`, `aria2`, `hashcat`, `john`)
+
+### Shell Environment (`env.sh`)
+
+Add the following line to your `~/.bashrc` or `~/.zshrc` to automatically add installed tools to `PATH` (without duplicates):
+
+```sh
+source /path/to/tools-from-sauce/scripts/env.sh
+```
+
+`scripts/env.sh` works in `bash`, `zsh`, `ksh`, and POSIX `sh`, whether sourced from `scripts/env.sh` or the root `env.sh`.
+
+## Testing
+
+Run the local test suite (syntax checks, unit tests, multi-shell `env.sh` tests, and dry-run integration tests):
+
+```sh
+./tests/run_tests.sh
 ```
