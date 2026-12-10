@@ -89,7 +89,9 @@ _ff_build_x264() {
 
 _ff_build_x265() {
     git_sync "https://bitbucket.org/multicoreware/x265_git.git" "$SRCDIR/x265"
+    # Disable Git tag lookup so shallow clones still generate and install x265.pc
     _ff_cmake_build "$SRCDIR/x265/source" "$TMPDIR/build-x265" \
+        -DCMAKE_DISABLE_FIND_PACKAGE_Git=TRUE \
         -DENABLE_SHARED=OFF \
         -DENABLE_CLI=OFF
 }
@@ -173,7 +175,8 @@ _ff_build_libbluray() {
         -Denable_docs=false \
         -Denable_tools=false \
         -Denable_examples=false \
-        -Dembed_udfread=true
+        -Dembed_udfread=true \
+        -Dlibxml2=disabled
 }
 
 _ff_build_srt() {
@@ -427,22 +430,30 @@ install_ffmpeg() {
             --enable-libfreetype
             --enable-libvorbis
         )
+        if [[ "$source_only" == true ]]; then
+            core_opts+=(--pkg-config-flags="--static")
+        fi
         if ! has_arg --disable-libmp3lame ${opts[@]+"${opts[@]}"}; then
             core_opts+=(--enable-libmp3lame)
         fi
 
         run cd "$SRCDIR/ffmpeg"
-        run ./configure \
+        if ! optional_run ./configure \
             --prefix="$TMPDIR" \
             --bindir="$BINDIR" \
-            --pkg-config-flags="--static" \
             --extra-cflags="$extra_cflags" \
             --extra-ldflags="$extra_ldflags" \
             --extra-libs="$extra_libs" \
             --ld="$ff_ld" \
             "${core_opts[@]}" \
             ${platform_opts[@]+"${platform_opts[@]}"} \
-            ${opts[@]+"${opts[@]}"}
+            ${opts[@]+"${opts[@]}"}; then
+            if [[ -f ffbuild/config.log ]]; then
+                warn "Last 40 lines of ffbuild/config.log:"
+                tail -n 40 ffbuild/config.log >&2 || true
+            fi
+            error "FFmpeg ./configure failed"
+        fi
         run make -j"$(cpu_count)"
         run make install
     )
